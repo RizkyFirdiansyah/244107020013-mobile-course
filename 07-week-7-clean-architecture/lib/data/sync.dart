@@ -8,7 +8,6 @@ import 'package:sqflite/sqflite.dart';
 import 'api_client.dart';
 import 'local/db.dart';
 import 'models/post.dart';
-import 'repositories/note_repository.dart';
 
 /// Toggle simulasi offline yang deterministik, agar demo dan testing tidak
 /// bergantung pada kondisi jaringan sungguhan.
@@ -90,14 +89,6 @@ final postsCacheProvider =
       retry: (retryCount, error) => null,
     );
 
-/// Sinkronisasi catatan kotor (dirty). Karena codelab belum punya backend tulis,
-/// server disimulasikan dengan delay; yang dinilai adalah mekanismenya.
-Future<int> syncNotes(NoteRepository repo) async {
-  final dirtyCount = await repo.countDirty();
-  if (dirtyCount == 0) return 0;
-  // Simulasi upload: pada project nyata, kirim tiap catatan dirty
-  // ke REST API di sini, lalu tandai bersih bila server menjawab 2xx.
-  await Future.delayed(const Duration(seconds: 1));
-  await repo.markAllSynced();
-  return dirtyCount;
-}
+// Catatan: logika sinkronisasi catatan kini berada di layer domain sebagai
+// use case `SyncNotes` (lib/features/notes/domain/usecases/sync_notes.dart),
+// bukan lagi fungsi bebas di layer data.

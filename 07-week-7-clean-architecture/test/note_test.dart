@@ -1,41 +1,72 @@
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:week5_offline_notes/data/local/note.dart';
-import 'package:week5_offline_notes/data/repositories/note_repository.dart';
-import 'package:week5_offline_notes/pages/notes_page.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:week5_offline_notes/core/failures.dart';
+import 'package:week5_offline_notes/features/notes/data/models/note_model.dart';
+import 'package:week5_offline_notes/features/notes/domain/entities/note.dart';
+import 'package:week5_offline_notes/features/notes/domain/repositories/note_repository.dart';
+import 'package:week5_offline_notes/features/notes/presentation/providers/notes_providers.dart';
 
-class FakeNoteRepository extends NoteRepository {
-  FakeNoteRepository({this.items = const [], this.throwError = false})
-    : super(openDb: () => throw UnimplementedError());
+/// Repository palsu yang mengimplementasikan interface domain (bukan
+/// mewarisi implementasi SQLite), sehingga test tidak menyentuh database.
+class FakeNoteRepository implements NoteRepository {
+  FakeNoteRepository({this.items = const [], this.fail = false});
 
   final List<Note> items;
-  final bool throwError;
+  final bool fail;
 
   @override
-  Future<List<Note>> fetchNotes() async {
-    if (throwError) throw Exception('db locked (simulasi)');
-    return items;
+  Future<({List<Note> notes, Failure? failure})> fetchNotes() async {
+    if (fail) {
+      return (
+        notes: const <Note>[],
+        failure: const LocalFailure('db locked (simulasi)'),
+      );
+    }
+    return (notes: items, failure: null);
   }
 
   @override
-  Future<int> countDirty() => Future.value(items.where((n) => n.dirty).length);
+  Future<({Note? note, Failure? failure})> fetchNoteById(int id) async {
+    for (final note in items) {
+      if (note.id == id) return (note: note, failure: null);
+    }
+    return (note: null, failure: null);
+  }
+
+  @override
+  Future<({Note? note, Failure? failure})> addNote({
+    required String title,
+    String body = '',
+  }) async => throw UnimplementedError();
+
+  @override
+  Future<({Failure? failure})> deleteNote(int id) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<({int count, Failure? failure})> countDirty() async =>
+      (count: items.where((note) => note.dirty).length, failure: null);
+
+  @override
+  Future<({int synced, Failure? failure})> pushDirtyNotes() async =>
+      throw UnimplementedError();
 }
 
 void main() {
-  test('fromMap aman terhadap field yang hilang', () {
-    final note = Note.fromMap({'title': 'Belanja'});
+  test('NoteModel.fromMap aman terhadap field yang hilang', () {
+    final note = NoteModel.fromMap({'title': 'Belanja'});
     expect(note.title, 'Belanja');
     expect(note.body, '');
     expect(note.dirty, isFalse);
   });
 
-  test('flag dirty bertahan pada serialisasi', () {
-    final note = Note(
+  test('flag dirty bertahan pada serialisasi model', () {
+    final model = NoteModel(
       title: 'a',
       updatedAt: DateTime(2026, 9, 18),
       dirty: true,
     );
-    final restored = Note.fromMap(note.toMap());
+    final restored = NoteModel.fromMap(model.toMap());
     expect(restored.dirty, isTrue);
   });
 
@@ -44,7 +75,7 @@ void main() {
       overrides: [
         noteRepositoryProvider.overrideWithValue(
           FakeNoteRepository(
-            items: [Note(title: 'Tes', updatedAt: DateTime.now())],
+            items: [NoteModel(title: 'Tes', updatedAt: DateTime.now())],
           ),
         ),
       ],
@@ -59,7 +90,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         noteRepositoryProvider.overrideWithValue(
-          FakeNoteRepository(throwError: true),
+          FakeNoteRepository(fail: true),
         ),
       ],
     );

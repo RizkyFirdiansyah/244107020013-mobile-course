@@ -1,74 +1,47 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/local/note.dart';
-import '../data/repositories/note_repository.dart';
-import '../data/sync.dart';
+import '../../domain/entities/note.dart';
+import '../providers/notes_providers.dart';
 import '../widgets/note_tile.dart';
 
-final noteRepositoryProvider = Provider<NoteRepository>(
-  (ref) => NoteRepository(),
-);
-
-final notesProvider = FutureProvider<List<Note>>(
-  (ref) => ref.watch(noteRepositoryProvider).fetchNotes(),
-  retry: (retryCount, error) => null,
-);
-
-final dirtyNotesCountProvider = FutureProvider<int>(
-  (ref) => ref.watch(noteRepositoryProvider).countDirty(),
-  retry: (retryCount, error) => null,
-);
-
+/// Halaman daftar catatan. Bersih dari SQL, Dio, JSON, formatting tanggal
+/// mentah, dan instansiasi repository — semua lewat provider.
 class NotesPage extends ConsumerWidget {
   const NotesPage({super.key});
 
   Future<void> _addNote(BuildContext context, WidgetRef ref) async {
-    final controller = TextEditingController();
     final title = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Tambah catatan'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Judul'),
-          onSubmitted: (value) => Navigator.pop(context, value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
+      builder: (context) => const _AddNoteDialog(),
     );
-    controller.dispose();
     if (title == null || title.trim().isEmpty) return;
-    await ref.read(noteRepositoryProvider).addNote(title: title.trim());
+
+    // CRUD satu-baris: cukup repository → notifier (tanpa use case), sesuai
+    // keputusan "use case minimal" yang didokumentasikan di docs/.
+    final result = await ref
+        .read(noteRepositoryProvider)
+        .addNote(title: title.trim());
     ref.invalidate(notesProvider);
     ref.invalidate(dirtyNotesCountProvider);
+    if (result.failure != null && context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(result.failure!.message)));
+    }
   }
 
   Future<void> _sync(BuildContext context, WidgetRef ref) async {
-    final synced = await syncNotes(ref.read(noteRepositoryProvider));
+    final result = await ref.read(syncNotesProvider).call();
     ref.invalidate(notesProvider);
     ref.invalidate(dirtyNotesCountProvider);
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            synced == 0
-                ? 'Tidak ada catatan dirty.'
-                : '$synced catatan berhasil disinkronkan.',
-          ),
-        ),
-      );
-    }
+    if (!context.mounted) return;
+    final message = result.failure != null
+        ? result.failure!.message
+        : result.synced == 0
+        ? 'Tidak ada catatan dirty.'
+        : '${result.synced} catatan berhasil disinkronkan.';
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _deleteNote(
@@ -95,9 +68,16 @@ class NotesPage extends ConsumerWidget {
       ),
     );
     if (confirmed != true) return;
-    await ref.read(noteRepositoryProvider).deleteNote(note.id!);
+    final result = await ref
+        .read(noteRepositoryProvider)
+        .deleteNote(note.id!);
     ref.invalidate(notesProvider);
     ref.invalidate(dirtyNotesCountProvider);
+    if (result.failure != null && context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(result.failure!.message)));
+    }
   }
 
   @override
@@ -142,6 +122,48 @@ class NotesPage extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Dialog tambah catatan sebagai StatefulWidget agar `TextEditingController`
+/// dibuang setelah animasi keluar selesai (menghindari "used after disposed").
+class _AddNoteDialog extends StatefulWidget {
+  const _AddNoteDialog();
+
+  @override
+  State<_AddNoteDialog> createState() => _AddNoteDialogState();
+}
+
+class _AddNoteDialogState extends State<_AddNoteDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Tambah catatan'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        decoration: const InputDecoration(labelText: 'Judul'),
+        onSubmitted: (value) => Navigator.pop(context, value),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: const Text('Simpan'),
+        ),
+      ],
     );
   }
 }

@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../data/local/note.dart';
-import 'notes_page.dart';
+import '../../../../routes.dart';
+import '../providers/notes_providers.dart';
 
-final noteDetailProvider = FutureProvider.family<Note?, int>((ref, id) {
-  return ref.watch(noteRepositoryProvider).fetchNoteById(id);
-});
-
+/// Halaman detail catatan (`/note/:id`).
+///
+/// Membaca ulang catatan dari repository via `noteDetailProvider` (bukan dari
+/// state list), sehingga rute tetap benar setelah restart/navigasi langsung.
 class NoteDetailPage extends ConsumerWidget {
   const NoteDetailPage({super.key, required this.noteId});
 
@@ -20,7 +20,7 @@ class NoteDetailPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Detail catatan'),
-        leading: BackButton(onPressed: () => context.go('/')),
+        leading: BackButton(onPressed: () => context.go(AppRoutes.home)),
       ),
       body: note.when(
         loading: () => const Center(child: CircularProgressIndicator()),
