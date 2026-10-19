@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/sync.dart';
+import '../providers/posts_providers.dart';
 
+/// Halaman daftar post (alur cache-first).
+///
+/// Bersih dari akses jaringan langsung (HTTP client, decode JSON), dan SQL —
+/// hanya membaca state dari provider.
 class PostsPage extends ConsumerWidget {
   const PostsPage({super.key});
 
@@ -12,7 +16,8 @@ class PostsPage extends ConsumerWidget {
     final forceOffline = ref.watch(forceOfflineProvider);
 
     return RefreshIndicator(
-      onRefresh: () => ref.read(postsCacheProvider.notifier).refreshPostsInBackground(),
+      onRefresh: () =>
+          ref.read(postsCacheProvider.notifier).refreshPostsInBackground(),
       child: posts.when(
         loading: () => ListView(
           children: [

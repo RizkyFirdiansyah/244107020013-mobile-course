@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../features/notes/presentation/pages/notes_page.dart';
-import 'posts_page.dart';
+import '../features/posts/presentation/pages/posts_page.dart';
 import 'settings_page.dart';
 
 /// Shell navigasi utama (bottom navigation).

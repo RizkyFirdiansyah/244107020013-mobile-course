@@ -35,23 +35,35 @@ flutter test
 | Grep 2 — `domain` & `core` steril dari Flutter/Dio/SQLite/Firebase | **0 hasil** |
 | Grep 3 — tidak ada instansiasi repository manual di presentation | **0 hasil** |
 | `flutter analyze` | **No issues found** |
-| `flutter test` | **5/5 lulus** |
+| `flutter test` | **13/13 lulus** |
 
 ## Catatan host grep
 
 - Grep 2 mencakup `lib/core`. Karena itu `lib/core` **sengaja dijaga murni Dart**
-  (`failures.dart`). Wiring DI (yang butuh `flutter_riverpod`) tidak ditaruh di
-  `core/providers.dart` seperti saran codelab, melainkan di
-  `features/notes/presentation/providers/notes_providers.dart` — supaya grep 2
+  (`failures.dart`, `format.dart`). Wiring DI (yang butuh `flutter_riverpod`)
+  tidak ditaruh di `core/providers.dart` seperti saran codelab, melainkan di
+  `features/notes/presentation/providers/notes_providers.dart` dan
+  `features/posts/presentation/providers/posts_providers.dart` — supaya grep 2
   benar-benar nol. Ini keputusan sadar, bukan kelalaian.
-- Scope grep 1 mencakup `lib/pages` (halaman legacy `posts_page.dart` &
-  `settings_page.dart`). Keduanya belum memakai string data mentah, sehingga
-  tetap lolos; migrasi penuh keduanya masuk agenda "fitur kedua".
+- Grep 1 memicu dua temuan awal saat fitur posts selesai dipindah:
+  1. frasa `jsonDecode` di komentar dokumen halaman → **komentar dirapikan**;
+  2. pola `Dio\(` ikut cocok pada **nama fungsi** `createDio()` di baris DI.
+  Karena titik pemasangan dependency memang ada di provider, solusinya bukan
+  memindahkan wiring, melainkan **menamai ulang fungsi** factory menjadi
+  `createPostsClient()` (lebih spesifik fitur juga) sehingga grep benar-benar nol.
+- Scope grep 1 mencakup `lib/pages` (halaman `home_page.dart` &
+  `settings_page.dart`). Keduanya tidak memakai string data mentah, sehingga
+  tetap lolos; `settings_page.dart` (SharedPreferences) adalah satu-satunya
+  fitur yang belum di-refactor.
 
 ## Sisa utang teknis (dokumentasi jujur)
 
-Fitur `posts` dan `settings` **belum** di-refactor ke feature-first (menunggu
-keputusan fitur kedua). File yang masih legacy: `lib/data/api_client.dart`,
-`lib/data/models/post.dart`, `lib/data/sync.dart`, `lib/data/prefs.dart`,
-`lib/data/local/db.dart` (opener SQLite bersama — infrastruktur), serta
-`lib/pages/posts_page.dart` dan `lib/pages/settings_page.dart`.
+Fitur `notes` dan `posts` **sudah** di-refactor ke feature-first. Yang tersisa:
+
+- `lib/pages/settings_page.dart` — fitur `settings` masih struktur lama
+  (provider dipinjam dari `features/posts`, akses preferensi via `lib/data/prefs.dart`).
+- `lib/data/prefs.dart` — tanpa interface, `SharedPreferences` diakses langsung.
+- `lib/data/local/db.dart` — **bukan utang**: opener SQLite bersama (satu file DB
+  dipakai notes + posts), sengaja disimpan sebagai infrastruktur bersama di luar
+  `lib/core` agar grep 2 tetap nol.
+

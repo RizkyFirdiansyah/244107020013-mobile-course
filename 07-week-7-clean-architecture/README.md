@@ -42,25 +42,39 @@ lib/
 │   ├── failures.dart        # Failure domain (murni Dart)
 │   └── format.dart          # formatDateTime + parseNoteId (murni Dart)
 ├── features/
-│   └── notes/
+│   ├── notes/
+│   │   ├── domain/
+│   │   │   ├── entities/note.dart
+│   │   │   ├── repositories/note_repository.dart   # interface!
+│   │   │   └── usecases/get_notes.dart
+│   │   │       usecases/sync_notes.dart
+│   │   ├── data/
+│   │   │   ├── models/note_model.dart
+│   │   │   └── repositories/note_repository_impl.dart
+│   │   └── presentation/
+│   │       ├── providers/notes_providers.dart      # satu-satunya tempat DI
+│   │       ├── pages/notes_page.dart
+│   │       ├── pages/note_detail_page.dart
+│   │       └── widgets/note_tile.dart
+│   └── posts/
 │       ├── domain/
-│       │   ├── entities/note.dart
-│       │   ├── repositories/note_repository.dart   # interface!
-│       │   └── usecases/get_notes.dart
-│       │       usecases/sync_notes.dart
+│       │   ├── entities/post.dart
+│       │   ├── repositories/post_repository.dart   # interface!
+│       │   └── usecases/refresh_posts.dart
 │       ├── data/
-│       │   ├── models/note_model.dart
-│       │   └── repositories/note_repository_impl.dart
+│       │   ├── models/post_model.dart
+│       │   ├── api_client.dart
+│       │   └── repositories/post_repository_impl.dart
 │       └── presentation/
-│           ├── providers/notes_providers.dart      # satu-satunya tempat DI
-│           ├── pages/notes_page.dart
-│           ├── pages/note_detail_page.dart
-│           └── widgets/note_tile.dart
+│           ├── providers/posts_providers.dart      # DI + toggle offline
+│           └── pages/posts_page.dart
+├── data/
+│   ├── local/                # infrastruktur SQLite bersama (notes + posts)
+│   └── prefs.dart            # LEGACY (fitur settings, menunggu migrasi)
 ├── pages/
-│   ├── home_page.dart       # shell navigasi
-│   ├── posts_page.dart      # LEGACY (menunggu fitur kedua)
-│   └── settings_page.dart   # LEGACY
-├── routes.dart              # GoRouter + konstanta rute
+│   ├── home_page.dart        # shell navigasi
+│   └── settings_page.dart    # LEGACY (fitur settings, menunggu migrasi)
+├── routes.dart               # GoRouter + konstanta rute
 └── main.dart
 ```
 
@@ -71,12 +85,11 @@ lib/
 - **Catatan (notes)**: CRUD lokal SQLite, penanda `dirty`, tombol sinkron,
   detail `/note/:id` — **sudah di-refactor ke Clean Architecture**.
 - **Posts (cache-first)**: `GET /posts` JSONPlaceholder dengan cache `cached_posts`
-  dan `forceOfflineProvider` (deterministik untuk demo offline).
-- **Pengaturan (settings)**: toggle `forceOffline`.
-
-> Fitur Posts & Settings masih memakai struktur lama (`lib/data`, `lib/pages`) dan
-> menjadi **utang teknis terdokumentasi** hingga "fitur kedua" dikerjakan
-> (lihat `docs/after-grep.md`).
+  dan `forceOfflineProvider` (deterministik untuk demo offline) —
+  **sudah di-refactor ke Clean Architecture**.
+- **Pengaturan (settings)**: toggle `forceOffline` — masih struktur lama
+  (`lib/pages/settings_page.dart` + `lib/data/prefs.dart`) menjadi
+  **utang teknis terdokumentasi** (lihat `docs/after-grep.md`).
 
 ---
 
@@ -114,7 +127,7 @@ Perintah dan hasil lengkap ada di [`docs/after-grep.md`](docs/after-grep.md).
 | `domain` & `core` steril dari Flutter/Dio/SQLite/Firebase | **0 hasil** |
 | Tidak ada instansiasi repository manual di presentation | **0 hasil** |
 | `flutter analyze` | **No issues found** |
-| `flutter test` | **11/11 lulus** |
+| `flutter test` | **13/13 lulus** |
 
 ### Peta pemindahan file
 
@@ -123,10 +136,14 @@ Perintah dan hasil lengkap ada di [`docs/after-grep.md`](docs/after-grep.md).
 | `data/local/note.dart` | `domain/entities/note.dart` + `data/models/note_model.dart` |
 | `data/repositories/note_repository.dart` | `domain/repositories/note_repository.dart` (interface) + `data/repositories/note_repository_impl.dart` |
 | `data/sync.dart` (`syncNotes`) | `domain/usecases/sync_notes.dart` (use case `SyncNotes`) |
+| `data/models/post.dart` | `features/posts/domain/entities/post.dart` + `features/posts/data/models/post_model.dart` |
+| `data/api_client.dart` | `features/posts/data/api_client.dart` |
+| `data/sync.dart` (posts + DI + toggle) | `features/posts/data/repositories/post_repository_impl.dart` + `features/posts/presentation/providers/posts_providers.dart` |
 | `pages/notes_page.dart` (provider + DI) | `features/notes/presentation/providers/notes_providers.dart` |
 | `pages/notes_page.dart` (widget) | `features/notes/presentation/pages/notes_page.dart` |
 | `pages/note_detail_page.dart` | `features/notes/presentation/pages/note_detail_page.dart` |
 | `widgets/note_tile.dart` | `features/notes/presentation/widgets/note_tile.dart` |
+| `pages/posts_page.dart` | `features/posts/presentation/pages/posts_page.dart` |
 | `main.dart` (HomePage + router) | `pages/home_page.dart` + `routes.dart` |
 
 ### Pengujian
@@ -134,6 +151,8 @@ Perintah dan hasil lengkap ada di [`docs/after-grep.md`](docs/after-grep.md).
 - `test/get_notes_test.dart` — use case `GetNotes` (sukses + failure) dan
   `SyncNotes` (lewati bila 0 dirty; kirim bila ada dirty) dengan **repository palsu**
   yang `implements` interface domain (tanpa SQLite).
+- `test/refresh_posts_test.dart` — use case `RefreshPosts` (fetch → cache, dan
+  gagal jaringan tanpa menulis cache) dengan repository palsu (tanpa Dio/SQLite).
 - `test/note_test.dart` — mapping model + provider dengan repository palsu.
 - `test/format_test.dart` — fungsi murni `formatDateTime` & `parseNoteId`.
 

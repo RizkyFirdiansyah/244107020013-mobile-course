@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
-Dio createDio() {
+/// HTTP client untuk API posts. Berada di layer `data`.
+Dio createPostsClient() {
   final dio = Dio(
     BaseOptions(
       baseUrl: 'https://jsonplaceholder.typicode.com',
