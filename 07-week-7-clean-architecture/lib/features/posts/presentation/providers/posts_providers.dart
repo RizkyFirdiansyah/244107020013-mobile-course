@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/providers.dart';
 import '../../../../data/local/db.dart';
 import '../../data/api_client.dart';
 import '../../data/repositories/post_repository_impl.dart';
@@ -11,22 +12,6 @@ import '../../domain/repositories/post_repository.dart';
 import '../../domain/usecases/refresh_posts.dart';
 
 /// Satu-satunya tempat wiring dependency fitur posts.
-///
-/// Toggle offline disuntikkan lewat notifier (deterministik untuk demo),
-/// bukan di-check di domain, sehingga domain tetap bebas state UI.
-
-/// Toggle simulasi offline yang deterministik, agar demo dan testing tidak
-/// bergantung pada kondisi jaringan sungguhan.
-class ForceOfflineNotifier extends Notifier<bool> {
-  @override
-  bool build() => false;
-
-  void toggle() => state = !state;
-}
-
-final forceOfflineProvider = NotifierProvider<ForceOfflineNotifier, bool>(
-  ForceOfflineNotifier.new,
-);
 
 final dioProvider = Provider<Dio>((ref) => createPostsClient());
 
@@ -46,7 +31,18 @@ final refreshPostsProvider = Provider<RefreshPosts>(
 /// Layer presentation: state untuk UI (alur cache-first).
 class PostsCacheNotifier extends AsyncNotifier<List<Post>> {
   @override
-  Future<List<Post>> build() => loadPostsCacheFirst();
+  Future<List<Post>> build() {
+    // Reaksi terhadap perubahan toggle offline (diubah dari halaman Pengaturan):
+    // saat offline dimatikan, segarkan cache di background. Dengan begini
+    // fitur posts tidak perlu diimpor oleh fitur settings (hindari rantai
+    // fitur -> presentation fitur lain).
+    ref.listen<bool>(forceOfflineProvider, (previous, next) {
+      if (previous == true && next == false) {
+        unawaited(refreshPostsInBackground());
+      }
+    });
+    return loadPostsCacheFirst();
+  }
 
   /// Kembalikan cache lokal seketika agar UI tidak blank saat offline, lalu
   /// refresh dari jaringan di background.
