@@ -54,6 +54,9 @@ AI menyarankan:
 | 4 | Seluruh operasi memakai record `({hasil, failure})` | **Diterima** | Sukses/gagal eksplisit tanpa melempar exception ke presentation; ala `Either<Failure,T>` tanpa menambah dependency. |
 | 5 | Pindah `db.dart` (opener SQLite) ke `lib/core` | **Ditolak** | `db.dart` mengimpor `sqflite`, sehingga melanggrep grep #2 untuk `lib/core`. Karena satu file DB dipakai beberapa fitur, ia tetap sebagai **infrastruktur bersama** di `lib/data/local/db.dart` (bukan domain/presentation). |
 | 6 | Tambah `HomePage` sendiri di folder `features/shell` | **Disesuaikan** | Shell navigasi hanya memuat halaman fitur; ditaruh di `pages/home_page.dart` agar `routes.dart` tidak perlu mengimpor `main.dart` (menghindari import sirkular). |
+| 7 | (fitur kedua) beri layer domain/data untuk `posts` | **Diterima** | `posts` punya sumber data eksternal (Dio + cache SQLite), jadi interface + impl + **satu** use case (`RefreshPosts`) memang wajar. Jumlah use case tetap dijaga minimal (hanya yang punya logika gabungan). |
+| 8 | Beri layer domain/data untuk toggle `settings` | **Ditolak** | Toggle `forceOffline` hanya boolean *in-memory* tanpa sumber data eksternal → fitur dibuat **presentation-only**; entity + repository untuk sebuah boolean = over-engineering. |
+| 9 | Taruh `forceOfflineProvider` di salah satu fitur | **Disesuaikan** | Dipakai dua fitur (posts & settings); bila ditaruh di salah satunya akan terjadi impor presentasi antar-fitur (dilarang codelab). Solusi: `lib/app/providers.dart`. |
 
 ## 4. Verifikasi AI (checklist codelab)
 
@@ -66,7 +69,15 @@ AI menyarankan:
   hanya `GetNotes` + `SyncNotes`. Alasan di tabel di atas.
 - **Entity bebas mapping?** Ya — `toMap`/`fromMap`/`toEntity` hanya ada di `NoteModel`.
 - **Wiring DI terpusat di provider, widget tidak `new Repository()`?** Ya — semua lewat
-  `notes_providers.dart`; grep `Repository\(` di presentation = 0 hasil.
+  `notes_providers.dart` dan `posts_providers.dart`; grep `Repository\(` di
+  presentation = 0 hasil.
+- **Refactor diuji ke fitur kedua?** Ya — `posts` (domain + data + presentation +
+  use case `RefreshPosts`, diuji dengan repository palsu di `test/refresh_posts_test.dart`).
+- **Ada fitur yang mengimpor presentation fitur lain?** Tidak — grep 4 = 0 hasil;
+  state lintas fitur (`forceOffline`) ditempatkan di `lib/app/providers.dart`.
+- **Sisa utang teknis?** Tidak ada fitur legacy; `lib/data/local/` hanya
+  infrastruktur SQLite bersama (bukan utang), dan `settings` presentation-only
+  adalah keputusan sadar anti-over-engineering.
 
 ## 5. Biaya over-engineering vs under-engineering
 
